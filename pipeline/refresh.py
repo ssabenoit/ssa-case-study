@@ -182,7 +182,13 @@ def step_extras(window_days: int):
             [sys.executable, str(REPO_ROOT / "pipeline" / "fetch_extras.py"), *cmd],
             capture_output=True, text=True,
         )
-        results[name] = "ok" if proc.returncode == 0 else f"failed: {proc.stdout.splitlines()[-1:] or proc.returncode}"
+        if proc.returncode == 0:
+            results[name] = "ok"
+        else:
+            # surface the real error in the Actions log instead of "failed: 1"
+            print(proc.stderr[-4000:], file=sys.stderr)
+            last = (proc.stderr.strip().splitlines() or proc.stdout.strip().splitlines() or [str(proc.returncode)])[-1]
+            results[name] = f"failed: {last[:300]}"
     return results
 
 

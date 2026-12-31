@@ -150,10 +150,15 @@ SUMMARY_SORT_KEY = {"skater": "playerId", "goalie": "playerId", "team": "teamId"
 
 def fetch_summary_pages(kind, season, game_type):
     sort = f'%5B%7B%22property%22:%22{SUMMARY_SORT_KEY[kind]}%22,%22direction%22:%22ASC%22%7D%5D'
+    # Since ~2026-12-17 the stats API only accepts the query shape nhl.com
+    # itself sends: isAggregate/isGame present, and cayenneExp in canonical
+    # order (gameTypeId, then seasonId<=, then seasonId>=). `seasonId=X`
+    # now 400s with "Unsupported request (SEASON)".
+    cayenne = f"gameTypeId={game_type}%20and%20seasonId%3C={season}%20and%20seasonId%3E={season}"
     records, start, total = [], 0, None
     while total is None or start < total:
-        url = (f"{STATS}/{kind}/summary?start={start}&limit={SUMMARY_PAGE}&sort={sort}"
-               f"&cayenneExp=seasonId={season}%20and%20gameTypeId={game_type}")
+        url = (f"{STATS}/{kind}/summary?isAggregate=false&isGame=false"
+               f"&sort={sort}&start={start}&limit={SUMMARY_PAGE}&cayenneExp={cayenne}")
         payload = get_json(url)
         page = payload.get("data", [])
         total = payload.get("total", len(page))
